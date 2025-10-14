@@ -1,9 +1,10 @@
 pipeline {
-    agent any
-
-    tools {
-        maven 'Maven' // ensure a Maven tool named 'Maven' is configured in Jenkins global tools
-        jdk 'Default'  // ensure a JDK tool named 'Default' is configured in Jenkins global tools
+    // replace agent+tools that require configured global tools with a docker image that includes maven+jdk
+    agent {
+        docker {
+            image 'maven:3.8.6-jdk-11'
+            args '-v $HOME/.m2:/root/.m2' // optional: reuse host maven cache
+        }
     }
 
     environment {
