@@ -1,11 +1,6 @@
 pipeline {
-    // replace agent+tools that require configured global tools with a docker image that includes maven+jdk
-    agent {
-        docker {
-            image 'maven:3.8.6-jdk-11'
-            args '-v $HOME/.m2:/root/.m2' // optional: reuse host maven cache
-        }
-    }
+    // Use a generic agent; avoid declarative 'docker' agent which isn't supported in this Jenkins instance
+    agent any
 
     environment {
         MAVEN_OPTS = '-DskipTests=false'
@@ -20,14 +15,27 @@ pipeline {
 
         stage('Build') {
             steps {
-                sh 'mvn -B clean package'
+                // prefer local mvn, fall back to running Maven inside Docker via the CLI if mvn isn't installed on the agent
+                sh '''
+                if command -v mvn >/dev/null 2>&1; then
+                  mvn -B clean package
+                else
+                  docker run --rm -v "$PWD":/workspace -w /workspace maven:3.8.6-jdk-11 mvn -B clean package
+                fi
+                '''
             }
         }
 
         stage('Unit Tests') {
             steps {
-                // running tests is covered by package above, but explicitly run to capture reports
-                sh 'mvn test'
+                // prefer local mvn, fall back to Docker-run; tests run explicitly to capture reports
+                sh '''
+                if command -v mvn >/dev/null 2>&1; then
+                  mvn test
+                else
+                  docker run --rm -v "$PWD":/workspace -w /workspace maven:3.8.6-jdk-11 mvn test
+                fi
+                '''
             }
             post {
                 always {
